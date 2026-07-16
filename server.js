@@ -1,5 +1,5 @@
-const fs = require('node:fs');
 const express = require('express');
+const pool=require('./db');
 const app = express();
 const port = 3000;
 
@@ -8,120 +8,183 @@ app.use(express.json())
 
 
 
-app.get("/notes", (req,res) => {
+app.get("/notes", async (req,res) => {
 
     try{
-        const rawText = fs.readFileSync('notes.json','utf-8');
-        const notes = JSON.parse(rawText)
-
-        res.status(200).json(notes);
+      const result = await pool.query("SELECT * FROM notes");
+      res.status(200).json(result.rows);
     }
 
     catch(err){
-        res.status(500).json({error: "Failed to read notes"})
+        res.status(500).json({message: "Server error"})
     }
   
 })
 
-app.get("/notes/find", (req,res) => {
-    const rawText = fs.readFileSync('notes.json','utf-8');
-    const notes = JSON.parse(rawText) 
-    const note = notes.find(n => n.id === Number(req.query.id));
-    if(!note){
+app.get("/notes/:id", async (req,res)=>{
 
-    return res.status(404).json({
-        message:"Note not found"
-    })
+    try{
 
-}
-
-res.status(200).json(note)
-
-})
-
-app.post("/notes/create", (req,res) => {
-      if(!req.body.title || !req.body.content){
-
-    return res.status(400).json({
-
-        message:"Title and content are required."
-
-    });
-
-    }
-
-    const rawText = fs.readFileSync('notes.json', 'utf-8');
-    const notes = JSON.parse(rawText);
-    
-    const newNote = {
-        id: notes.length + 1,
-        title: req.body.title,
-        content: req.body.content
-    };
-    notes.push(newNote);
-    fs.writeFileSync('notes.json', JSON.stringify(notes));
-    res.status(201).json(newNote)
-  
-
-    })
-
-app.put("/notes/:id", (req, res) => {
-
-    const rawText = fs.readFileSync('notes.json', 'utf-8');
-    const notes = JSON.parse(rawText);
+        const result = await pool.query(
+            "SELECT * FROM notes WHERE id=$1",
+            [req.params.id]
+        );
 
 
-    const note = notes.find(n => n.id === Number(req.params.id));
-    if(!note){
+        if(result.rows.length === 0){
 
-    return res.status(404).json({
+            return res.status(404).json({
+                message:"Note not found"
+            });
 
-        message:"Note not found"
+        }
 
-    });
+
+        res.status(200).json(result.rows[0]);
+
+
+    }catch(err){
+
+        res.status(500).json({
+            message:"Server Error"
+        });
 
     }
 
-    if(!req.body.title || !req.body.content){
-
-    return res.status(400).json({
-
-        message:"Invalid data"
-
-    });
-
-}
-    note.title = req.body.title;
-    note.content = req.body.content;
-
-    fs.writeFileSync('notes.json', JSON.stringify(notes));
-
-    res.status(200).json(note);
 });
 
+app.post("/notes", async(req,res)=>{
 
-app.delete("/notes/:id", (req, res) => {
-    const rawText = fs.readFileSync('notes.json', 'utf-8');
-    let notes = JSON.parse(rawText);
+    try{
 
-    const note = notes.find(
-    n => n.id === Number(req.params.id)
-    )
+        const {title, content} = req.body;
 
-    if(!note){
 
-    return res.status(404).json({
+        if(!title || !content){
 
-        message:"Note not found"
+            return res.status(400).json({
+                message:"Title and content are required."
+            });
 
-    });
+        }
+
+
+        const result = await pool.query(
+
+            "INSERT INTO notes(title,content) VALUES($1,$2) RETURNING *",
+
+            [title,content]
+
+        );
+
+
+        res.status(201).json(result.rows[0]);
+
+
+    }catch(err){
+
+        res.status(500).json({
+            message:"Server Error"
+        });
 
     }
-    notes = notes.filter(n => n.id !== Number(req.params.id));
 
-    fs.writeFileSync('notes.json', JSON.stringify(notes));
 
-    res.status(200).json({ message: "note deleted" });
+});
+
+app.put("/notes/:id", async(req,res)=>{
+
+    try{
+
+        const {title,content}=req.body;
+
+
+        if(!title || !content){
+
+            return res.status(400).json({
+                message:"Invalid data"
+            });
+
+        }
+
+
+        const result = await pool.query(
+
+            `UPDATE notes
+             SET title=$1,
+                 content=$2
+             WHERE id=$3
+             RETURNING *`,
+
+             [title,content,req.params.id]
+
+        );
+
+
+        if(result.rows.length === 0){
+
+            return res.status(404).json({
+                message:"Note not found"
+            });
+
+        }
+
+
+        res.status(200).json(result.rows[0]);
+
+
+    }catch(err){
+
+        res.status(500).json({
+            message:"Server Error"
+        });
+
+    }
+
+
+});
+
+app.delete("/notes/:id", async(req,res)=>{
+
+
+    try{
+
+
+        const result = await pool.query(
+
+            "DELETE FROM notes WHERE id=$1 RETURNING *",
+
+            [req.params.id]
+
+        );
+
+
+        if(result.rows.length===0){
+
+            return res.status(404).json({
+                message:"Note not found"
+            });
+
+        }
+
+
+        res.status(200).json({
+            message:"Note deleted"
+        });
+
+
+
+    }catch(err){
+
+
+        res.status(500).json({
+            message:"Server Error"
+        });
+
+
+    }
+
+
 });
 
 app.listen(port, () => {
