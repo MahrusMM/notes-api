@@ -1,5 +1,6 @@
+const validateNote = require("./middlewares/validation");
 const express = require('express');
-const pool=require('./db');
+const pool=require('./config/db');
 const app = express();
 const port = 3000;
 
@@ -53,27 +54,18 @@ app.get("/notes/:id", async (req,res)=>{
 
 });
 
-app.post("/notes", async(req,res)=>{
+app.post("/notes", validateNote, async(req,res)=>{
 
     try{
 
-        const {title, content} = req.body;
-
-
-        if(!title || !content){
-
-            return res.status(400).json({
-                message:"Title and content are required."
-            });
-
-        }
-
+        const {title, content} = req.body;x
 
         const result = await pool.query(
 
             "INSERT INTO notes(title,content) VALUES($1,$2) RETURNING *",
 
             [title,content]
+
 
         );
 
@@ -92,21 +84,11 @@ app.post("/notes", async(req,res)=>{
 
 });
 
-app.put("/notes/:id", async(req,res)=>{
+app.put("/notes/:id", validateNote, async(req,res)=>{
 
     try{
 
         const {title,content}=req.body;
-
-
-        if(!title || !content){
-
-            return res.status(400).json({
-                message:"Invalid data"
-            });
-
-        }
-
 
         const result = await pool.query(
 
@@ -171,7 +153,7 @@ app.delete("/notes/:id", async(req,res)=>{
         res.status(200).json({
             message:"Note deleted"
         });
-
+ 
 
 
     }catch(err){
