@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const noteController = require("../controllers/noteController");
+const validateNote = require("../middlewares/validation");
 
 router.get("/", noteController.getNotes);
 
